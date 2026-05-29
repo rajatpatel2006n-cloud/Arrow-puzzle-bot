@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Arrow Puzzle Game</title>
+
+<style>
+    *{
+        margin:0;
+        padding:0;
+        box-sizing:border-box;
+        font-family:Arial, sans-serif;
+    }
+
+    body{
+        background:#f2f2f2;
+        overflow:hidden;
+    }
+
+    .screen{
+        width:100vw;
+        height:100vh;
+        display:flex;
+        align-items:center;
+        justify-content:center;
+        flex-direction:column;
+    }
+
+    #homeScreen{
+        background:linear-gradient(135deg,#0b1d74,#2986ff);
+        color:white;
+    }
+
+    h1{
+        font-size:42px;
+        margin-bottom:25px;
+        text-shadow:0 4px 10px rgba(0,0,0,0.3);
+    }
+
+    button{
+        padding:16px 35px;
+        border:none;
+        border-radius:14px;
+        font-size:22px;
+        cursor:pointer;
+        background:white;
+        color:#0b1d74;
+        font-weight:bold;
+        box-shadow:0 6px 15px rgba(0,0,0,0.25);
+        transition:0.2s;
+    }
+
+    button:active{
+        transform:scale(0.96);
+    }
+
+    #gameScreen{
+        display:none;
+        background:#ececec;
+        position:relative;
+    }
+
+    .topbar{
+        position:absolute;
+        top:10px;
+        left:0;
+        right:0;
+        display:flex;
+        justify-content:space-between;
+        padding:0 20px;
+        font-size:22px;
+        font-weight:bold;
+        color:#0b1d74;
+    }
+
+    canvas{
+        width:100vw;
+        height:100vh;
+        touch-action:none;
+    }
+
+    .msg{
+        position:absolute;
+        bottom:20px;
+        background:#0b1d74;
+        color:white;
+        padding:12px 20px;
+        border-radius:10px;
+        font-size:18px;
+    }
+
+    @media(max-width:600px){
+        h1{
+            font-size:32px;
+        }
+
+        button{
+            font-size:20px;
+        }
+    }
+</style>
+</head>
+
+<body>
+
+<!-- HOME -->
+<div class="screen" id="homeScreen">
+    <h1>Arrow Puzzle</h1>
+    <button id="startBtn">Start Game</button>
+</div>
+
+<!-- GAME -->
+<div class="screen" id="gameScreen">
+    <div class="topbar">
+        <div>Level: <span id="level">1</span></div>
+        <div>Moves: <span id="moves">0</span></div>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <div class="msg">
+        Tap arrows to rotate them and connect the path
+    </div>
+</div>
+
+<script>
+const startBtn = document.getElementById("startBtn");
+const homeScreen = document.getElementById("homeScreen");
+const gameScreen = document.getElementById("gameScreen");
+
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+const levelText = document.getElementById("level");
+const movesText = document.getElementById("moves");
+
+let W,H;
+let cellSize;
+
+let moves = 0;
+let level = 1;
+
+const gridSize = 4;
+
+const arrows = [];
+
+function resize(){
+    W = canvas.width = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+
+    cellSize = Math.min(W,H) / 4.8;
+
+    draw();
+}
+
+window.addEventListener("resize", resize);
+
+startBtn.onclick = ()=>{
+    homeScreen.style.display = "none";
+    gameScreen.style.display = "flex";
+
+    initGame();
+    resize();
+};
+
+function initGame(){
+
+    arrows.length = 0;
+    moves = 0;
+    movesText.textContent = moves;
+
+    const dirs = [0,90,180,270];
+
+    for(let y=0;y<gridSize;y++){
+        for(let x=0;x<gridSize;x++){
+
+            arrows.push({
+                x,
+                y,
+                rot: dirs[Math.floor(Math.random()*4)]
+            });
+        }
+    }
+}
+
+canvas.addEventListener("click",handleTap);
+canvas.addEventListener("touchstart",(e)=>{
+    handleTap(e.touches[0]);
+});
+
+function handleTap(e){
+
+    const rect = canvas.getBoundingClientRect();
+
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+
+    const startX = (W - gridSize*cellSize)/2;
+    const startY = (H - gridSize*cellSize)/2;
+
+    arrows.forEach(a=>{
+
+        const x = startX + a.x*cellSize;
+        const y = startY + a.y*cellSize;
+
+        if(
+            mx>x &&
+            mx<x+cellSize &&
+            my>y &&
+            my<y+cellSize
+        ){
+            a.rot += 90;
+            moves++;
+            movesText.textContent = moves;
+
+            checkWin();
+        }
+    });
+
+    draw();
+}
+
+function drawArrow(cx,cy,size,rot,color){
+
+    ctx.save();
+
+    ctx.translate(cx,cy);
+    ctx.rotate(rot*Math.PI/180);
+
+    ctx.lineWidth = size*0.18;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+
+    ctx.beginPath();
+
+    ctx.moveTo(-size*0.3, size*0.3);
+    ctx.lineTo(-size*0.3, -size*0.1);
+    ctx.lineTo(size*0.2, -size*0.1);
+
+    ctx.stroke();
+
+    ctx.beginPath();
+
+    ctx.moveTo(size*0.2, -size*0.25);
+    ctx.lineTo(size*0.45, 0);
+    ctx.lineTo(size*0.2, size*0.25);
+    ctx.closePath();
+
+    ctx.fill();
+
+    ctx.restore();
+}
+
+function draw(){
+
+    ctx.clearRect(0,0,W,H);
+
+    const startX = (W - gridSize*cellSize)/2;
+    const startY = (H - gridSize*cellSize)/2;
+
+    arrows.forEach((a,index)=>{
+
+        const x = startX + a.x*cellSize;
+        const y = startY + a.y*cellSize;
+
+        ctx.fillStyle = "#ffffff";
+        ctx.strokeStyle = "#d0d0d0";
+        ctx.lineWidth = 2;
+
+        roundRect(x+6,y+6,cellSize-12,cellSize-12,20);
+
+        ctx.fill();
+        ctx.stroke();
+
+        const color = index % 5 === 0 ? "#4aa3ff" : "#08145f";
+
+        drawArrow(
+            x + cellSize/2,
+            y + cellSize/2,
+            cellSize*0.7,
+            a.rot,
+            color
+        );
+    });
+}
+
+function roundRect(x,y,w,h,r){
+
+    ctx.beginPath();
+    ctx.moveTo(x+r,y);
+    ctx.lineTo(x+w-r,y);
+    ctx.quadraticCurveTo(x+w,y,x+w,y+r);
+    ctx.lineTo(x+w,y+h-r);
+    ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+    ctx.lineTo(x+r,y+h);
+    ctx.quadraticCurveTo(x,y+h,x,y+h-r);
+    ctx.lineTo(x,y+r);
+    ctx.quadraticCurveTo(x,y,x+r,y);
+    ctx.closePath();
+}
+
+function checkWin(){
+
+    let win = true;
+
+    arrows.forEach(a=>{
+        if(a.rot % 360 !== 0){
+            win = false;
+        }
+    });
+
+    if(win){
+
+        setTimeout(()=>{
+
+            alert("🎉 Level Complete!");
+
+            level++;
+            levelText.textContent = level;
+
+            initGame();
+            draw();
+
+        },150);
+    }
+}
+</script>
+
+</body>
+</html>
